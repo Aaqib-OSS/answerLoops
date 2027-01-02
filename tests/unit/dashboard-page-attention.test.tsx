@@ -7,14 +7,14 @@ const h = vi.hoisted(() => ({
     total: 100, pastTarget: 2, pendingDrafts: 3, needsReview: 4,
   })),
   getUnseenActivityTickets: vi.fn(async (): Promise<{ tickets: never[]; total: number; snapshot?: string }> => ({ tickets: [], total: 0 })),
-  hasPublishedArticles: vi.fn(async () => false),
+  getKnowledgeReadiness: vi.fn(async () => ({ state: 'empty' })),
   activityDisclosure: vi.fn(),
   milestonePrompt: vi.fn(),
   user: { name: 'Sam Lee' } as { id?: string; name: string },
 }))
 
 vi.mock('@/auth', () => ({ auth: async () => ({ orgId: 7, user: h.user }) }))
-vi.mock('@/lib/db/queries/kb', () => ({ hasPublishedArticles: h.hasPublishedArticles }))
+vi.mock('@/lib/db/queries/kb-readiness', () => ({ getKnowledgeReadiness: h.getKnowledgeReadiness }))
 vi.mock('@/lib/db/queries/tickets', () => ({
   getTicketStats: h.getTicketStats,
   getUnseenActivityTickets: h.getUnseenActivityTickets,
@@ -109,14 +109,17 @@ describe('DashboardPage self-hosted prompt', () => {
 
 describe('Getting started in an empty workspace', () => {
   it.each([
-    [false, 'Open Knowledge Base', '/kb'],
-    [true, 'Open AI Chat', '/ai-chat'],
-  ])('guides an empty ticket queue with published articles=%s to the next step', async (hasKnowledge, label, href) => {
+    ['ready', 'Open AI Chat', '/ai-chat'],
+    ['importing', 'Open Knowledge Base', '/kb'],
+    ['failed', 'Open Knowledge Base', '/kb'],
+    ['not_usable', 'Open Knowledge Base', '/kb'],
+    ['empty', 'Open Knowledge Base', '/kb'],
+  ])('guides an empty ticket queue with a knowledge base that is %s to the next step', async (state, label, href) => {
     h.getTicketStats.mockResolvedValueOnce({ total: 0, pastTarget: 0, pendingDrafts: 0, needsReview: 0 })
     h.getUnseenActivityTickets.mockResolvedValueOnce({ tickets: [], total: 0 })
-    h.hasPublishedArticles.mockResolvedValueOnce(hasKnowledge)
+    h.getKnowledgeReadiness.mockResolvedValueOnce({ state })
     const { getByRole } = render(await DashboardPage())
-    expect(h.hasPublishedArticles).toHaveBeenCalledExactlyOnceWith(7)
+    expect(h.getKnowledgeReadiness).toHaveBeenCalledExactlyOnceWith(7)
     expect(getByRole('link', { name: label })).toHaveAttribute('href', href)
     expect(getByRole('region', { name: 'Needs attention' })).toBeInTheDocument()
   })

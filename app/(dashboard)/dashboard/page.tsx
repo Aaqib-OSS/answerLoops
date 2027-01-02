@@ -1,4 +1,4 @@
-import { hasPublishedArticles } from '@/lib/db/queries/kb'
+import { getKnowledgeReadiness } from '@/lib/db/queries/kb-readiness'
 import { getTicketStats, getUnseenActivityTickets } from '@/lib/db/queries/tickets'
 import { signActivitySnapshot } from '@/lib/tickets/activity-snapshot'
 import { ACTIVITY_PREVIEW_LIMIT, ActivityPanel } from '@/components/dashboard/activity-panel'
@@ -23,7 +23,7 @@ export default async function DashboardPage() {
   ])
 
   const isEmpty = stats.total === 0 && activity.total === 0
-  const hasKnowledge = isEmpty && await hasPublishedArticles(orgId)
+  const hasKnowledge = isEmpty && (await getKnowledgeReadiness(orgId)).state === 'ready'
 
   const firstName = session?.user?.name?.split(' ')[0] ?? 'there'
 
@@ -50,7 +50,7 @@ export default async function DashboardPage() {
           </h2>
           <p className="max-w-xl text-sm text-slate-600">
             {hasKnowledge
-              ? 'Open AI Chat and select Preview chat. Ask a question your docs cover, then connect a support channel when you’re ready.'
+              ? 'Open AI Chat and use Test your chat. Ask a question your docs cover, then connect a support channel when you’re ready.'
               : 'Import a help page or write an answer to a common question. If you started a website import, check its progress in the Knowledge Base. Once your content is ready, try a question in AI Chat.'}
           </p>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-3 text-sm font-medium">
